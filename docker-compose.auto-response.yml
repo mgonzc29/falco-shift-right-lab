@@ -1,0 +1,6 @@
+services:
+  falcosidekick:
+    environment:
+      # Se activa solo al usar este override junto con el perfil auto-response.
+      WEBHOOK_ADDRESS: "http://responder:5000/webhook"
+      WEBHOOK_MINIMUMPRIORITY: "critical"

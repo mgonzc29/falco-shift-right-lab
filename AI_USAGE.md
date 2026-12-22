@@ -75,3 +75,25 @@ El workflow debe incluir dos pasos/jobs:
 
 Usa versiones estables de actions/checkout y mantén el archivo limpio y comentado.
 ```
+
+## 5. Respuesta automática ante incidentes e integración con Discord (2026-12-22)
+
+**Finalidad:** Añadir un respondedor automático que pausa o detiene `victim-app` ante alertas críticas recibidas desde Falcosidekick, e integrar el envío de alertas a Discord y al propio respondedor mediante variables de entorno y un perfil opcional de Docker Compose.
+
+**Prompt:**
+
+```text
+Vamos a añadir dos mejoras: un extra de respuesta automática ante incidentes (SOAR básico) y el envío de alertas en tiempo real a un webhook de Discord.
+
+1. Respuesta automática (responder.py):
+   - Crea scripts/responder.py usando solo librería estándar de Python o Flask (el más limpio y ligero) que exponga un endpoint POST /webhook para recibir eventos JSON de Falcosidekick.
+   - Cuando reciba una alerta con priority "Critical" (o CRITICAL) cuyo contenedor afectado sea "victim-app", debe registrar el evento en consola/log y detener (o pausar) el contenedor usando el Docker SDK o la API/socket de Docker.
+   - Añade un modo "DRY_RUN=true" por variable de entorno para poder probarlo sin parar el contenedor accidentalmente.
+   - Crea un Dockerfile mínimo (scripts/Dockerfile.responder) e intégralo de forma opcional en docker-compose.yml bajo un perfil llamado "auto-response".
+
+2. Integración con Discord en Falcosidekick:
+   - Configura el servicio falcosidekick en docker-compose.yml para que envíe también las alertas a Discord mediante la variable de entorno DISCORD_WEBHOOKURL (y opcionalmente DISCORD_MINIMUMPRIORITY=warning para evitar ruido).
+   - Añade también la configuración de webhook en falcosidekick para reenviar eventos a http://responder:5000/webhook cuando el perfil "auto-response" esté activo.
+   - Usa un archivo .env para almacenar DISCORD_WEBHOOKURL de forma segura (sin poner la URL en texto plano dentro de docker-compose.yml).
+   - Asegúrate de que ".env" esté incluido en .gitignore y crea un archivo ".env.example" con la variable vacía de plantilla (DISCORD_WEBHOOKURL=).
+```

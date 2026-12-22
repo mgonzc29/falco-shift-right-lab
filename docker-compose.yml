@@ -50,8 +50,33 @@ services:
       LISTENADDRESS: "0.0.0.0"
       LISTENPORT: "2801"
       WEBUI_URL: "http://falcosidekick-ui:2802"
+      # Salida opcional a Discord; si la URL está vacía, no se envía nada.
+      DISCORD_WEBHOOKURL: "${DISCORD_WEBHOOKURL:-}"
+      DISCORD_MINIMUMPRIORITY: "warning"
     depends_on:
       - falcosidekick-ui
+    networks:
+      - falco-net
+
+  responder:
+    build:
+      context: ./scripts
+      dockerfile: Dockerfile.responder
+    container_name: responder
+    restart: unless-stopped
+    # Perfil opcional para respuesta automática ante alertas críticas.
+    profiles:
+      - auto-response
+    environment:
+      # Con DRY_RUN=true solo registra la acción sin ejecutarla.
+      DRY_RUN: "${DRY_RUN:-false}"
+      # Acción sobre victim-app: pause (por defecto) o stop.
+      RESPONDER_ACTION: "${RESPONDER_ACTION:-pause}"
+      DOCKER_SOCKET: "/var/run/docker.sock"
+    volumes:
+      # Necesario para pausar/detener victim-app mediante la API de Docker.
+      # Concede privilegios equivalentes a root en el host: usar solo en laboratorio.
+      - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - falco-net
 
