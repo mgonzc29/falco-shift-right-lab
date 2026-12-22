@@ -1,3 +1,105 @@
-# Reglas personalizadas de Falco.
-# Se añadirán reglas específicas en pasos posteriores.
-[]
+# Listas reutilizables para acotar las detecciones al contenedor víctima
+# y reducir falsos positivos.
+- list: lab_victim_containers
+  items: [victim-app]
+
+- list: lab_shell_binaries
+  items: [sh, bash, ash, dash, zsh, ksh, csh, tcsh]
+
+# Archivos sensibles que no deberían ser leídos por procesos del contenedor víctima.
+- list: lab_sensitive_files
+  items: [/etc/shadow, /etc/gshadow, /etc/passwd, /etc/group, /etc/sudoers]
+
+# Procesos de arranque que consultan /etc/passwd de forma legítima.
+- list: lab_trusted_passwd_readers
+  items: [nginx, apk]
+
+- list: lab_download_binaries
+  items: [curl, wget]
+
+- list: lab_network_recon_binaries
+  items: [curl, wget, nc, ncat, netcat, nmap, dig, nslookup, host, ping, telnet, socat]
+
+# Macros reutilizables.
+- macro: lab_spawned_process
+  condition: (evt.type in (execve,execveat))
+
+- macro: lab_is_victim_container
+  condition: (container.id != host and container.name in (lab_victim_containers))
+
+- macro: lab_sensitive_file_access
+  condition: >
+    fd.name in (lab_sensitive_files)
+    and evt.type in (open,openat,openat2,access,faccessat,faccessat2,stat,lstat,readlink,readlinkat)
+
+# Permite únicamente la consulta legítima de /etc/passwd por nginx o apk.
+- macro: lab_trusted_sensitive_access
+  condition: (proc.name in (lab_trusted_passwd_readers) and fd.name="/etc/passwd")
+
+- macro: lab_tmp_executable_creation
+  condition: >
+    (
+      evt.type in (open,openat,openat2,creat)
+      and evt.is_open_write=true
+      and evt.is_open_exec=true
+      and evt.rawres>=0
+      and fd.name startswith /tmp/
+    )
+    or
+    (
+      evt.type in (chmod,fchmod,fchmodat)
+      and evt.rawres>=0
+      and (evt.arg.mode contains "S_IXUSR"
+           or evt.arg.mode contains "S_IXGRP"
+           or evt.arg.mode contains "S_IXOTH")
+      and evt.arg.filename startswith /tmp/
+    )
+    or
+    (
+      evt.type in (open,openat,openat2,creat)
+      and evt.is_open_write=true
+      and fd.name startswith /tmp/
+      and proc.name in (lab_download_binaries)
+    )
+
+# Shell interactiva: proceso shell con terminal (TTY) asociado.
+- macro: lab_interactive_shell
+  condition: >
+    lab_spawned_process
+    and lab_is_victim_container
+    and proc.name in (lab_shell_binaries)
+    and proc.tty != 0
+
+- rule: Interactive Shell in Victim Container
+  desc: Detecta la apertura de una shell interactiva con TTY dentro del contenedor víctima.
+  condition: lab_interactive_shell
+  output: "Shell interactiva abierta en contenedor víctima (container=%container.name user=%user.name process=%proc.name command=%proc.cmdline parent=%proc.pname tty=%proc.tty)"
+  priority: CRITICAL
+  tags: [container, shell, mitre_execution, T1059]
+
+- rule: Sensitive File Access in Victim Container
+  desc: Detecta la lectura o el intento de acceso a archivos sensibles dentro del contenedor víctima.
+  condition: >
+    lab_is_victim_container
+    and lab_sensitive_file_access
+    and not lab_trusted_sensitive_access
+  output: "Acceso a archivo sensible en contenedor víctima (container=%container.name user=%user.name process=%proc.name file=%fd.name command=%proc.cmdline)"
+  priority: CRITICAL
+  tags: [container, filesystem, mitre_credential_access, T1555]
+
+- rule: Executable File Created in /tmp in Victim Container
+  desc: Detecta la creación o el cambio de permisos de un archivo ejecutable en /tmp dentro del contenedor víctima.
+  condition: lab_is_victim_container and lab_tmp_executable_creation
+  output: "Archivo ejecutable creado en /tmp del contenedor víctima (container=%container.name user=%user.name process=%proc.name file=%fd.name chmod_file=%evt.arg.filename mode=%evt.arg.mode command=%proc.cmdline)"
+  priority: WARNING
+  tags: [container, filesystem, mitre_execution, T1105]
+
+- rule: Unexpected Network Recon Tool in Victim Container
+  desc: Detecta la ejecución de utilidades de red o reconocimiento dentro del contenedor víctima.
+  condition: >
+    lab_spawned_process
+    and lab_is_victim_container
+    and proc.name in (lab_network_recon_binaries)
+  output: "Utilidad de red o reconocimiento ejecutada en contenedor víctima (container=%container.name user=%user.name process=%proc.name command=%proc.cmdline parent=%proc.pname)"
+  priority: WARNING
+  tags: [container, network, mitre_discovery, T1046]

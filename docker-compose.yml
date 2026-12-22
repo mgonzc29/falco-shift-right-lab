@@ -33,18 +33,10 @@ services:
       # tracefs para modern_ebpf; si no existe en el host, usar
       # /sys/kernel/debug/tracing:/sys/kernel/tracing:ro
       - /sys/kernel/tracing:/sys/kernel/tracing:ro
+      # Configuración de Falco (motor modern_ebpf, JSON y salida HTTP).
+      - ./falco/falco.yaml:/etc/falco/falco.yaml:ro
       # Reglas personalizadas montadas en modo solo lectura.
       - ./falco/rules/custom_rules.yaml:/etc/falco/rules.d/custom_rules.yaml:ro
-    command:
-      - /usr/bin/falco
-      - -o
-      - engine.kind=modern_ebpf
-      - -o
-      - json_output=true
-      - -o
-      - http_output.enabled=true
-      - -o
-      - http_output.url=http://falcosidekick:2345
     depends_on:
       - falcosidekick
     networks:
@@ -56,7 +48,7 @@ services:
     restart: unless-stopped
     environment:
       LISTENADDRESS: "0.0.0.0"
-      LISTENPORT: "2345"
+      LISTENPORT: "2801"
       WEBUI_URL: "http://falcosidekick-ui:2802"
     depends_on:
       - falcosidekick-ui

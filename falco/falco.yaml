@@ -1,0 +1,32 @@
+rules_files:
+  - /etc/falco/falco_rules.yaml
+  - /etc/falco/falco_rules.local.yaml
+  - /etc/falco/rules.d
+
+engine:
+  kind: modern_ebpf
+
+# Plugin que aporta los campos container.* usados por las reglas.
+load_plugins: [container]
+plugins:
+  - name: container
+    library_path: libcontainer.so
+    init_config:
+      label_max_len: 100
+      with_size: false
+
+plugins_hostinfo: true
+
+priority: debug
+log_level: info
+
+json_output: true
+json_include_output_property: true
+json_include_tags_property: true
+
+stdout_output:
+  enabled: true
+
+http_output:
+  enabled: true
+  url: "http://falcosidekick:2801/"

@@ -23,3 +23,22 @@ Crea la estructura inicial de un proyecto llamado "falco-runtime-security-lab" o
    - Falcosidekick (falcosecurity/falcosidekick) conectado con Falcosidekick UI (falcosecurity/falcosidekick-ui) y Redis si lo requiere la UI, exponiendo el puerto 2802 en localhost para ver las alertas en el navegador.
 4. Asegúrate de documentar con comentarios breves los volúmenes y permisos privilegiados necesarios para Falco.
 ```
+
+## 2. Configuración de Falco y reglas personalizadas (2026-12-22)
+
+**Finalidad:** Configurar Falco con motor modern_ebpf, salida JSON y envío de alertas por HTTP a Falcosidekick, y crear reglas personalizadas de detección de intrusiones para el contenedor víctima con listas y macros reutilizables.
+
+**Prompt:**
+
+```text
+Ahora configura Falco y crea las reglas personalizadas de detección de intrusiones.
+
+1. Crea falco/falco.yaml (o ajusta el mínimo necesario para que Falco cargue custom_rules.yaml, active json_output y envíe eventos por http_output a http://falcosidekick:2801/).
+2. Crea falco/rules/custom_rules.yaml con 4 reglas personalizadas claras, bien comentadas y con macros/listas reutilizables para reducir falsos positivos:
+   - Shell interactiva abierta en el contenedor víctima (CRITICAL).
+   - Lectura o intento de acceso a archivos sensibles como /etc/shadow o /etc/passwd (CRITICAL).
+   - Descarga o creación de un archivo ejecutable en /tmp (WARNING).
+   - Ejecución de utilidades de red/reconocimiento inesperadas (ej. curl, wget, nc) dentro del contenedor víctima (WARNING).
+3. Añade un campo output descriptivo en cada regla que incluya el nombre del contenedor, el usuario, el proceso y el archivo o comando implicado.
+4. Si tienes acceso a Docker o a la imagen de Falco, valida la sintaxis de custom_rules.yaml con "falco --validate". Si no puedes ejecutarlo aquí, revísalo manualmente buscando errores de YAML o macros inexistentes.
+```
