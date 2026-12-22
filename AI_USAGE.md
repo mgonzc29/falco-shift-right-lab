@@ -42,3 +42,19 @@ Ahora configura Falco y crea las reglas personalizadas de detección de intrusio
 3. Añade un campo output descriptivo en cada regla que incluya el nombre del contenedor, el usuario, el proceso y el archivo o comando implicado.
 4. Si tienes acceso a Docker o a la imagen de Falco, valida la sintaxis de custom_rules.yaml con "falco --validate". Si no puedes ejecutarlo aquí, revísalo manualmente buscando errores de YAML o macros inexistentes.
 ```
+
+## 3. Script de simulación de ataques (2026-12-22)
+
+**Finalidad:** Crear un script Bash que simule de forma controlada y segura los escenarios de ataque detectados por las reglas personalizadas de Falco sobre el contenedor `victim-app`.
+
+**Prompt:**
+
+```text
+Crea un script en Bash en scripts/simulate_attacks.sh que permita simular de forma controlada y segura los ataques que detectan nuestras reglas de Falco sobre el contenedor "victim-app".
+
+Requisitos:
+- Debe aceptar argumentos: shell, sensitive, tmp_exec, recon, all y help.
+- Cada escenario debe imprimir qué ataque está simulando, qué regla de Falco debería dispararse y qué severidad se espera.
+- Usa "set -euo pipefail", comprueba que el contenedor "victim-app" está corriendo antes de ejecutar nada y limpia los archivos temporales que cree en /tmp.
+- Dale permisos de ejecución al archivo (chmod +x scripts/simulate_attacks.sh).
+```
