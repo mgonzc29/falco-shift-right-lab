@@ -58,3 +58,20 @@ Requisitos:
 - Usa "set -euo pipefail", comprueba que el contenedor "victim-app" está corriendo antes de ejecutar nada y limpia los archivos temporales que cree en /tmp.
 - Dale permisos de ejecución al archivo (chmod +x scripts/simulate_attacks.sh).
 ```
+
+## 4. Workflow de validación en GitHub Actions (2026-12-22)
+
+**Finalidad:** Añadir un workflow de integración continua que valide las reglas personalizadas de Falco, la sintaxis del script de simulación y la configuración de Docker Compose en cada push y pull request a la rama principal.
+
+**Prompt:**
+
+```text
+Crea un workflow de GitHub Actions en .github/workflows/validate-rules.yml para validar automáticamente las reglas de Falco y la sintaxis de los scripts en cada push y pull request a la rama main.
+
+El workflow debe incluir dos pasos/jobs:
+1. Validar falco/rules/custom_rules.yaml usando el contenedor oficial falcosecurity/falco (con el flag -V / --validate).
+2. Validar scripts/simulate_attacks.sh usando shellcheck (y/o bash -n).
+3. Comprobar que docker-compose.yml tiene sintaxis válida con "docker compose config --quiet".
+
+Usa versiones estables de actions/checkout y mantén el archivo limpio y comentado.
+```

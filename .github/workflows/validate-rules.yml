@@ -1,0 +1,47 @@
+name: Validate Falco rules and scripts
+
+# Se ejecuta en cada push y pull request dirigido a la rama main.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+# Permisos mínimos necesarios para clonar el repositorio.
+permissions:
+  contents: read
+
+jobs:
+  validate-falco-rules:
+    name: Validate Falco custom rules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Usa la misma versión de Falco que docker-compose.yml.
+      - name: Validate custom rules
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}/falco/rules/custom_rules.yaml:/tmp/custom_rules.yaml:ro" \
+            falcosecurity/falco:0.45.2 \
+            /usr/bin/falco --validate /tmp/custom_rules.yaml
+
+  validate-scripts-and-compose:
+    name: Validate Bash script and Docker Compose
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # bash -n comprueba la sintaxis y shellcheck detecta malas prácticas.
+      - name: Validate Bash script
+        run: |
+          bash -n scripts/simulate_attacks.sh
+          shellcheck scripts/simulate_attacks.sh
+
+      # Valida la sintaxis del compose sin levantar los servicios.
+      - name: Validate Docker Compose file
+        run: docker compose config --quiet
