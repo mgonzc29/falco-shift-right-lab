@@ -1,0 +1,103 @@
+services:
+  victim-app:
+    image: nginx:alpine
+    container_name: victim-app
+    restart: unless-stopped
+    command:
+      - /bin/sh
+      - -c
+      - |
+        apk add --no-cache curl
+        exec nginx -g 'daemon off;'
+    networks:
+      - falco-net
+
+  falco:
+    image: falcosecurity/falco:0.45.2
+    container_name: falco
+    restart: unless-stopped
+    # Permisos privilegiados: modern_ebpf necesita cargar programas eBPF y
+    # acceder a información del kernel. En producción usar mínimo privilegio
+    # (cap_drop: [ALL] y cap_add: [SYS_ADMIN, SYS_RESOURCE, SYS_PTRACE]).
+    privileged: true
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      # Socket de Docker para enriquecer alertas con metadatos de contenedores.
+      - /var/run/docker.sock:/host/var/run/docker.sock
+      # Información de procesos y configuración del host (solo lectura).
+      - /proc:/host/proc:ro
+      - /etc:/host/etc:ro
+      # tracefs para modern_ebpf; si no existe en el host, usar
+      # /sys/kernel/debug/tracing:/sys/kernel/tracing:ro
+      - /sys/kernel/tracing:/sys/kernel/tracing:ro
+      # Reglas personalizadas montadas en modo solo lectura.
+      - ./falco/rules/custom_rules.yaml:/etc/falco/rules.d/custom_rules.yaml:ro
+    command:
+      - /usr/bin/falco
+      - -o
+      - engine.kind=modern_ebpf
+      - -o
+      - json_output=true
+      - -o
+      - http_output.enabled=true
+      - -o
+      - http_output.url=http://falcosidekick:2345
+    depends_on:
+      - falcosidekick
+    networks:
+      - falco-net
+
+  falcosidekick:
+    image: falcosecurity/falcosidekick:2.35.0
+    container_name: falcosidekick
+    restart: unless-stopped
+    environment:
+      LISTENADDRESS: "0.0.0.0"
+      LISTENPORT: "2345"
+      WEBUI_URL: "http://falcosidekick-ui:2802"
+    depends_on:
+      - falcosidekick-ui
+    networks:
+      - falco-net
+
+  falcosidekick-ui:
+    image: falcosecurity/falcosidekick-ui:2.3.1
+    container_name: falcosidekick-ui
+    restart: unless-stopped
+    ports:
+      # Solo accesible desde localhost.
+      - "127.0.0.1:2802:2802"
+    environment:
+      # La UI requiere Redis con el módulo RediSearch.
+      FALCOSIDEKICK_UI_REDIS_URL: "redis:6379"
+      # Credenciales de laboratorio; cambiar en un entorno real.
+      FALCOSIDEKICK_UI_USER: "admin:admin"
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - falco-net
+
+  redis:
+    image: redis/redis-stack-server:7.2.0-v11
+    container_name: falcosidekick-redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - falco-net
+
+networks:
+  falco-net:
+    driver: bridge
+
+volumes:
+  redis_data:
