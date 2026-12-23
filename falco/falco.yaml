@@ -18,6 +18,9 @@ plugins:
 plugins_hostinfo: true
 
 priority: debug
+# Permite que las reglas personalizadas alerten aunque una regla por defecto
+# coincida con el mismo evento (por ejemplo, Terminal shell in container).
+rule_matching: all
 log_level: info
 
 json_output: true

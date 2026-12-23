@@ -29,6 +29,23 @@ jobs:
             falcosecurity/falco:0.45.2 \
             /usr/bin/falco --validate /tmp/custom_rules.yaml
 
+      # Falcosidekick UI rechaza los eventos cuyo output contiene caracteres no ASCII.
+      - name: Ensure custom rule outputs are ASCII
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+
+          rule_file = Path("falco/rules/custom_rules.yaml")
+          invalid = []
+          for lineno, line in enumerate(rule_file.read_text(encoding="utf-8").splitlines(), 1):
+              if line.strip().startswith("output:") and not line.isascii():
+                  invalid.append(f"{rule_file}:{lineno}")
+
+          if invalid:
+              sys.exit("Salidas no ASCII detectadas en: " + ", ".join(invalid))
+          PY
+
   validate-scripts-and-compose:
     name: Validate Bash script and Docker Compose
     runs-on: ubuntu-latest
